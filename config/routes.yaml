@@ -1,0 +1,6 @@
+providers:
+  local_main: {type: ollama, url: http://127.0.0.1:11434, model: qwen3.5:9b, timeout: 120}
+  local_small: {type: ollama, url: http://127.0.0.1:11434, model: qwen3.5:4b, timeout: 60}
+routes:
+  private: [local_main, local_small]
+  public: [local_main, local_small]
