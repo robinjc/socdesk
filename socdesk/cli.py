@@ -7,6 +7,7 @@ from .phishing import analyse as phish_analyse, sample as phish_sample, risk_lev
 from .tutor import explain, list_topics, TOPICS
 from .threatintel import lookup as threat_lookup, sample as threat_sample, MITRE_KEYWORDS
 from .hardening import checklist as hardening_checklist, sample as hardening_sample
+from .incident import generate_report, print_report
 
 
 def main():
@@ -38,6 +39,13 @@ def main():
     # harden (new) - CIS-style hardening checklist for an OS
     ap_harden = sub.add_parser("harden", help="Show CIS-style hardening checklist for Windows/Linux/macOS")
     ap_harden.add_argument("os", nargs="?", choices=["linux", "macos", "windows", "all"], default=None, help="OS to check (default: all)")
+
+
+    # incident (new) - generate MITRE-aligned incident report
+    ap_incident = sub.add_parser("incident", help="Generate MITRE-aligned incident report from incident samples")
+    ap_incident.add_argument("--auth-log", default=None, help="Path to auth.log (default: samples/incident/auth.log)")
+    ap_incident.add_argument("--phish", default=None, help="Path to phishing email (default: samples/incident/phish.txt)")
+    ap_incident.add_argument("--os", choices=["linux", "macos", "windows"], default="linux", help="OS for hardening checklist (default: linux)")
 
 
     args = ap.parse_args()
@@ -112,6 +120,14 @@ def main():
                 print()
         else:
             print(hardening_checklist(args.os))
+
+    elif args.command == "incident":
+        report = generate_report(
+            auth_log_path=args.auth_log,
+            phish_text_path=args.phish,
+            os_name=args.os,
+        )
+        print_report(report)
 
 
 if __name__ == "__main__":

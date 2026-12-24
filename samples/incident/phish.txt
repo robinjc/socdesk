@@ -1,0 +1,16 @@
+Received: from mail-out.corp-support-portal.example by mail.lab.local; Dec 01 09:30:00
+From: <it-helpdesk@corp-support-portal.example>
+Subject: URGENT: Password expiration notice - action required within 24 hours
+
+Dear Employee,
+
+Your corporate password expires within 24 hours. To avoid account suspension, you must verify your credentials immediately.
+
+Your account will be locked permanently if no action is taken within 24 hours.
+
+Click here to keep your access: http://corp-support-portal.example/login
+
+Please review the attached form: Password_Update_Form.zip
+
+Sincerely,
+IT Helpdesk
