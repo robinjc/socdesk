@@ -8,6 +8,7 @@ from .tutor import explain, list_topics, TOPICS
 from .threatintel import lookup as threat_lookup, sample as threat_sample, MITRE_KEYWORDS
 from .hardening import checklist as hardening_checklist, sample as hardening_sample
 from .incident import generate_report, print_report
+from .dashboard import DashboardServer, HOST, PORT
 
 
 def main():
@@ -39,6 +40,11 @@ def main():
     # harden (new) - CIS-style hardening checklist for an OS
     ap_harden = sub.add_parser("harden", help="Show CIS-style hardening checklist for Windows/Linux/macOS")
     ap_harden.add_argument("os", nargs="?", choices=["linux", "macos", "windows", "all"], default=None, help="OS to check (default: all)")
+
+
+    # dashboard (new) - local live dashboard on localhost:8765
+    ap_dash = sub.add_parser("dashboard", help="Start local live dashboard on localhost:8765")
+    ap_dash.add_argument("--port", type=int, default=PORT, help="Port to listen on (default: 8765)")
 
 
     # incident (new) - generate MITRE-aligned incident report
@@ -128,6 +134,10 @@ def main():
             os_name=args.os,
         )
         print_report(report)
+
+    elif args.command == "dashboard":
+        srv = DashboardServer(port=args.port)
+        srv.start(block=True)
 
 
 if __name__ == "__main__":

@@ -38,6 +38,12 @@ python -m socdesk.cli harden linux
 python -m socdesk.cli harden macos
 python -m socdesk.cli harden windows
 python -m socdesk.cli harden all
+
+# Generate incident report (NEW)
+python -m socdesk.cli incident --auth-log samples/incident/auth.log --phish samples/incident/phish.txt --os linux
+
+# Start live dashboard (NEW)
+python -m socdesk.cli dashboard
 ```
 
 ## Available Commands
@@ -69,6 +75,14 @@ Show CIS-style hardening checklist for linux, macos, windows (or `all`).
 - Read-only checklist with rollback notes. No system changes performed.
 - Example: `python -m socdesk.cli harden linux`
 
+### `dashboard`
+Start local live dashboard on localhost:8765 (stdlib only).
+- Polls Ollama (11434) models, FreeLLMAPI (31415) health, git log/status,
+  pytest count, agent module list, audit DB recent runs.
+- Auto-refresh every 5 seconds with dark UI.
+- Example: `python -m socdesk.cli dashboard` then open http://127.0.0.1:8765
+- Stop with Ctrl+C.
+
 ---
 
 ## Synthetic Data Only
@@ -86,16 +100,28 @@ socdesk/
   loganalyst.py    # SOC log analyst (MITRE T1110 brute-force)
   phishing.py      # Phishing analyst (MITRE T1566)
   tutor.py         # SOC + Network+ tutor agent
+  threatintel.py   # Offline MITRE/CVE keyword lookup
+  hardening.py     # CIS-style hardening checklists
+  incident.py      # MITRE-aligned incident report generator
+  dashboard.py     # Local live dashboard (localhost:8765, stdlib only)
   redact.py        # PII/secret redaction
   router.py        # LLM provider routing with cloud fallback
 tests/
   test_core.py     # Existing tests (redaction, brute-force)
   test_phishing.py # New phishing tests
   test_tutor.py    # New tutor tests
+  test_threatintel.py # New threat intel tests
+  test_hardening.py   # New hardening tests
+  test_incident.py    # New incident report tests
+  test_dashboard.py   # New dashboard tests
 samples/
   auth.log         # Sample SSH brute-force logs
   phish.txt        # Sample phishing email (T1566)
   make_sample.py   # Sample data generator
+  incident/
+    auth.log       # Synthetic brute-force with successful logins
+    phish.txt      # Synthetic phishing email
+    firewall.log   # Synthetic port scan log
 config/
   routes.yaml      # LLM provider routes
 requirements.txt   # Dependencies
