@@ -5,6 +5,8 @@ from .loganalyst import analyse
 from .router import Router
 from .phishing import analyse as phish_analyse, sample as phish_sample, risk_level
 from .tutor import explain, list_topics, TOPICS
+from .threatintel import lookup as threat_lookup, sample as threat_sample, MITRE_KEYWORDS
+from .hardening import checklist as hardening_checklist, sample as hardening_sample
 
 
 def main():
@@ -28,6 +30,15 @@ def main():
     # tutor list (new)
     ap_tutor_list = sub.add_parser("tutor-list", help="List available tutor topics")
     ap_tutor_list.add_argument("--detail", action="store_true", help="Show topic details")
+
+    # intel (new) - offline MITRE/CVE lookup by keyword
+    ap_intel = sub.add_parser("intel", help="Look up threat intel (MITRE keyword, offline knowledge base)")
+    ap_intel.add_argument("keyword", nargs="?", default=None, help="Keyword to look up (e.g. phishing). If omitted, show sample")
+
+    # harden (new) - CIS-style hardening checklist for an OS
+    ap_harden = sub.add_parser("harden", help="Show CIS-style hardening checklist for Windows/Linux/macOS")
+    ap_harden.add_argument("os", nargs="?", choices=["linux", "macos", "windows", "all"], default=None, help="OS to check (default: all)")
+
 
     args = ap.parse_args()
 
@@ -79,6 +90,28 @@ def main():
             print("Available topics:")
             for t in topics:
                 print(f"  - {t}")
+
+    elif args.command == "intel":
+        if args.keyword is None:
+            print(threat_sample())
+        else:
+            result = threat_lookup(args.keyword)
+            if result is None:
+                print(f"No threat intel found for keyword '{args.keyword}'.")
+                print(f"Available keywords: {', '.join(sorted(MITRE_KEYWORDS.keys()))}")
+            else:
+                print(f"Keyword: {args.keyword}")
+                print(f"MITRE: {result['mitre']}")
+                print(f"Description: {result['description']}")
+                print(f"Examples: {', '.join(result['examples'])}")
+
+    elif args.command == "harden":
+        if args.os is None or args.os == "all":
+            for os_name in ["linux", "macos", "windows"]:
+                print(hardening_checklist(os_name))
+                print()
+        else:
+            print(hardening_checklist(args.os))
 
 
 if __name__ == "__main__":

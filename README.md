@@ -29,6 +29,15 @@ python -m socdesk.cli tutor-list
 
 # List available tutor topics
 python -m socdesk.tutor-list
+
+# Look up threat intel by keyword (NEW)
+python -m socdesk.cli intel phishing
+
+# Show hardening checklist (NEW)
+python -m socdesk.cli harden linux
+python -m socdesk.cli harden macos
+python -m socdesk.cli harden windows
+python -m socdesk.cli harden all
 ```
 
 ## Available Commands
@@ -48,6 +57,17 @@ Available topics: phishing, malware, brute_force, tcp_ip, dns, firewall.
 
 ### `tutor-list`
 List all available tutor topics. Use `--detail` to show descriptions.
+
+### `intel <keyword>`
+Look up threat intel (MITRE keyword) in the offline knowledge base.
+- Keywords: phishing, ransomware, brute_force, tcp_ip, dns, firewall
+- Example: `python -m socdesk.cli intel phishing`
+- If no keyword given, prints a synthetic sample lookup.
+
+### `harden <os>`
+Show CIS-style hardening checklist for linux, macos, windows (or `all`).
+- Read-only checklist with rollback notes. No system changes performed.
+- Example: `python -m socdesk.cli harden linux`
 
 ---
 
