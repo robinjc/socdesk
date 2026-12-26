@@ -1,0 +1,6 @@
+# Lab scope for active_lab gate: only 127.0.0.1 targets, scoped ports.
+# Ports map per host below.
+active_lab = [
+    { host = "127.0.0.1", ports = [3000, 4280, 80, 443, 5000, 5001, 5002, 5003] },
+    { host = "::1", ports = [3000, 4280, 80, 443, 5000, 5001, 5002, 5003] },
+]

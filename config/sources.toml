@@ -1,0 +1,6 @@
+# Public fetch sources for fetch_public gate.
+# Exact host allowlist — only these hosts may be fetched via fetch_public.
+fetch_public = [
+    { host = "www.cisa.gov" },
+    { host = "cisa.gov" },
+]
