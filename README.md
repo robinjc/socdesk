@@ -7,9 +7,9 @@ Local-first AI log analysis with smart routing, redaction, audit, human approval
 
 CLI → rules → redactor → policy → router → report + audit SQLite.
 
-Guardrails: read-only, Keychain secrets, untrusted data, no refusal evasion.
+Guardrails: read-only, Keychain secrets, untrusted data, no refusal evasion. Active checks only in own lab or with written owner authorization. AI explains and never runs commands on its own.
 
-Roadmap: phishing analyst, evals, threat intel, hardening, tutor, Wazuh.
+Roadmap: Wazuh lab, deeper lab checks, OpenVAS integration.
 
 ---
 
@@ -19,31 +19,58 @@ Roadmap: phishing analyst, evals, threat intel, hardening, tutor, Wazuh.
 # Analyze a log file (existing)
 python -m socdesk.cli analyse samples/auth.log
 
-# Analyze phishing text (NEW)
+# Analyze phishing text
 python -m socdesk.cli phishing "From: test@test.com Subject: Urgent! Click http://test.com"
 
-# Explain a SOC or Network+ topic (NEW)
+# Explain a SOC or Network+ topic
 python -m socdesk.cli tutor phishing
 python -m socdesk.cli tutor tcp_ip
 python -m socdesk.cli tutor-list
 
-# List available tutor topics
-python -m socdesk.tutor-list
-
-# Look up threat intel by keyword (NEW)
+# Look up threat intel by keyword
 python -m socdesk.cli intel phishing
 
-# Show hardening checklist (NEW)
+# Show hardening checklist
 python -m socdesk.cli harden linux
 python -m socdesk.cli harden macos
 python -m socdesk.cli harden windows
 python -m socdesk.cli harden all
 
-# Generate incident report (NEW)
+# Generate incident report
 python -m socdesk.cli incident --auth-log samples/incident/auth.log --phish samples/incident/phish.txt --os linux
 
-# Start live dashboard (NEW)
+# Jarvis command agent (Phase 1)
+python -m socdesk.cli jarvis "explain From: test@bad.com Subject: Urgent"
+
+# Start live dashboard
 python -m socdesk.cli dashboard
+```
+
+## Jarvis Command Agent (Phase 1)
+
+Jarvis provides a plain-language interface for cybersecurity research and lab tasks. It follows a structured execution flow:
+**Command** → **Plan** → **Step** → **Findings** → **Explanation**.
+
+### Core Components
+- **Scope Gate (`gate.py`)**: Deterministic authorization gate. Rejects hostnames for lab tasks; allows only literal loopback (127.0.0.1/::1) and scoped ports. Features hash-chained audit logs, TTY-bound approvals, a kill switch, and per-target quotas.
+- **Research KB (`research.py`)**: SQLite-backed knowledge base with FTS5. Aggregates CISA Known Exploited Vulnerabilities (KEV) and CISA advisories.
+- **Lab Agent (`lab.py`)**: Performs reachability, security header, cookie, and TLS checks against scoped lab targets.
+
+### Example Command
+
+```bash
+$ python -m socdesk.cli jarvis "explain From: test@bad.com Subject: Urgent"
+Jarvis received command: 'explain From: test@bad.com Subject: Urgent'
+Plan: Execute explain mode.
+Step: Analyzing text for phishing indicators
+--- Findings ---
+Phishing Analysis (MITRE T1566)
+Risk Level: CRITICAL
+Summary: urgency-driven language detected; 1 sender address(es)
+
+--- Explanation ---
+This analysis checks for common phishing markers (T1566) like urgency and suspicious senders.
+Verify sender and links if risk is MEDIUM or higher.
 ```
 
 ## Available Commands
@@ -75,6 +102,14 @@ Show CIS-style hardening checklist for linux, macos, windows (or `all`).
 - Read-only checklist with rollback notes. No system changes performed.
 - Example: `python -m socdesk.cli harden linux`
 
+### `incident`
+Generate a MITRE-aligned incident report from incident samples.
+- Aggregates findings from log analysis, phishing detection, and threat intelligence.
+- Includes a timeline, severity assessment, and containment steps.
+
+### `jarvis "<command>"`
+Invoke the Phase 1 command agent for research, lab tasks, or explanations.
+
 ### `dashboard`
 Start local live dashboard on localhost:8765 (stdlib only).
 - Polls Ollama (11434) models, FreeLLMAPI (31415) health, git log/status,
@@ -96,7 +131,10 @@ All sample data is synthetic. No real credentials, IP addresses, or company data
 ```
 socdesk/
   __init__.py
-  cli.py           # CLI entry point with subcommands
+  cli.py           # CLI entry point with subcommands and Jarvis planner
+  gate.py          # Deterministic authorization gate and audit chain
+  lab.py           # Lab task agent (reachability, headers, cookies, TLS)
+  research.py      # CISA KEV and advisories KB search
   loganalyst.py    # SOC log analyst (MITRE T1110 brute-force)
   phishing.py      # Phishing analyst (MITRE T1566)
   tutor.py         # SOC + Network+ tutor agent
@@ -108,12 +146,16 @@ socdesk/
   router.py        # LLM provider routing with cloud fallback
 tests/
   test_core.py     # Existing tests (redaction, brute-force)
-  test_phishing.py # New phishing tests
-  test_tutor.py    # New tutor tests
-  test_threatintel.py # New threat intel tests
-  test_hardening.py   # New hardening tests
-  test_incident.py    # New incident report tests
-  test_dashboard.py   # New dashboard tests
+  test_gate.py     # Gate rules and audit chain tests
+  test_lab.py      # Lab scope and check tests
+  test_research.py # KB search and seeding tests
+  test_jarvis_cli.py # Jarvis CLI integration tests
+  test_phishing.py # Phishing detection tests
+  test_tutor.py    # Tutor topic tests
+  test_threatintel.py # Threat intel lookup tests
+  test_hardening.py   # Hardening checklist tests
+  test_incident.py    # Incident report tests
+  test_dashboard.py   # Dashboard polling tests
 samples/
   auth.log         # Sample SSH brute-force logs
   phish.txt        # Sample phishing email (T1566)
@@ -124,5 +166,7 @@ samples/
     firewall.log   # Synthetic port scan log
 config/
   routes.yaml      # LLM provider routes
-requirements.txt   # Dependencies
+  scope.toml       # Lab target and port allowlist
+  sources.toml     # Public research source allowlist
+requirements.txt   # Dependencies (50 passing tests total)
 ```
