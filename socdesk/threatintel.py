@@ -34,7 +34,7 @@ MITRE_KEYWORDS = {
         ]
     },
     "tcp_ip": {
-        "mitre": "T1598",
+        "mitre": "T1046",
         "description": "Network protocol vulnerabilities and misconfigurations",
         "examples": [
             "tcp sequence number prediction",
@@ -52,7 +52,7 @@ MITRE_KEYWORDS = {
         ]
     },
     "firewall": {
-        "mitre": "T1040",
+        "mitre": "T1562.004",
         "description": "Firewall configuration errors and bypass techniques",
         "examples": [
             "misconfigured rules",

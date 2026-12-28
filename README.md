@@ -153,7 +153,6 @@ All sample data is synthetic. No real credentials, IP addresses, or company data
 - Cloud route trusts redaction; use only with synthetic/public data.
 - Not production-ready. Educational portfolio project.
 - MITRE mappings in `intel` are offline/synthetic keywords, not authoritative ATT&CK data. Verify before operational use.
-- Two legacy `intel` keyword mappings are known to be wrong and should not be used as-is: `tcp_ip` → T1598 (gather victim identity info) and `firewall` → T1040 (network sniffing). Correct mappings or removal are pending a code change.
 
 ---
 
