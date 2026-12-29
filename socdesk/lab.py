@@ -20,6 +20,8 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse
 
+from .gate import DENY, NEEDS_APPROVAL, default_gate
+
 # ── Constants ──────────────────────────────────────────────────────────────
 
 MAX_REQUESTS_PER_RUN = 30
@@ -355,17 +357,44 @@ def check_tls_info(target: dict) -> list[Finding]:
 
 # ── Lab runner ──────────────────────────────────────────────────────────────
 
-def run_lab_checks(target_url: str, check_names: list[str]) -> list[Finding]:
+def run_lab_checks(target_url: str, check_names: list[str], *,
+                   approval_token: str | None = None, gate=None) -> list[Finding]:
     """Run the requested checks against a scoped target URL.
 
     check_names subset of: reachability, security_headers, cookies,
     robots, tls (tls only if https).
 
-    Enforces: max 30 requests/run, 1 req/sec, 5s timeout.
+    Enforces (before any network request):
+      * Gate.decide("active_lab", target) — DENY => ValueError, zero network;
+        NEEDS_APPROVAL => a single-use token bound to the exact target +
+        check list must be consumed atomically (UPDATE ... WHERE used=0,
+        rowcount checked) before running.
+      * Kill switch re-checked before every lab request; approval never
+        overrides it.
+
+    Also enforces: max 30 requests/run, 1 req/sec, 5s timeout.
     """
     target = _parse_target(target_url)
     if target is None:
         raise ValueError(f"Invalid or non-scoped lab target: {target_url!r}")
+
+    gate = gate or default_gate()
+    checks_param = ",".join(check_names)
+
+    # Gate decision before ANY network request.
+    decision = gate.decide("active_lab", target_url, checks=checks_param)
+    if decision == DENY:
+        raise ValueError(f"Lab target denied by gate: {target_url!r}")
+    if decision == NEEDS_APPROVAL:
+        if not approval_token:
+            raise ValueError(f"Lab target requires single-use approval: {target_url!r}")
+        if not gate.consume_approval(
+            approval_token, "active_lab", target_url,
+            params={"checks": checks_param},
+        ):
+            raise ValueError(
+                f"Invalid, expired, or already-used approval for: {target_url!r}"
+            )
 
     request_budget = MAX_REQUESTS_PER_RUN
     last_time = time.time()
@@ -373,6 +402,9 @@ def run_lab_checks(target_url: str, check_names: list[str]) -> list[Finding]:
     findings: list[Finding] = []
 
     for name in check_names:
+        # Kill switch re-checked before every lab request; approval never overrides.
+        if gate.kill_switch_on():
+            raise ValueError("Lab halted: kill switch is active.")
         if request_budget <= 0:
             break
 

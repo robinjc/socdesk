@@ -436,7 +436,10 @@ class Gate:
                          params: dict | None = None) -> bool:
         """Burn a single-use token bound to (action, target, params).
 
-        Returns False if already used, expired (TTL), or bound to something else.
+        Validate first (row exists, not used, not expired, token matches),
+        then burn atomically with `UPDATE ... WHERE used=0` + rowcount check,
+        so a token can never be consumed twice. Returns False if already used,
+        expired (TTL), or bound to something else (wrong target/checks/token).
         """
         params_hash = self.params_hash(params)
         row = self.con.execute(
@@ -459,11 +462,14 @@ class Gate:
         expected = self._approval_token(action, target, params_hash, issued_at)
         if expected != token:
             return False
-        self.con.execute(
-            "UPDATE approvals SET used=1 WHERE action=? AND target=? AND params_hash=?",
+        cur = self.con.execute(
+            "UPDATE approvals SET used=1"
+            " WHERE action=? AND target=? AND params_hash=? AND used=0",
             (action, target, params_hash),
         )
         self.con.commit()
+        if cur.rowcount != 1:
+            return False
         self.record("approval_consumed", target, {"action": action}, "ok")
         return True
 

@@ -149,7 +149,10 @@ All sample data is synthetic. No real credentials, IP addresses, or company data
 
 - Synthetic data only; heuristic detections produce false positives (e.g. urgency words flagged in benign mail).
 - `incident` timeline timestamps are parsed naively from log lines; a timestamp-format fix is pending.
-- The authorization gate (`gate.py`) exists but is **not yet enforced** inside lab/research execution paths.
+- The authorization gate (`gate.py`) is enforced inside lab execution paths
+  (via `Gate.decide("active_lab", target)` + token consumption) and research
+  paths (via `Gate.decide("fetch_public", url)` in `_fetch`). Non-TTY CLI usage
+  is also enforced for lab commands.
 - Cloud route trusts redaction; use only with synthetic/public data.
 - Not production-ready. Educational portfolio project.
 - MITRE mappings in `intel` are offline/synthetic keywords, not authoritative ATT&CK data. Verify before operational use.

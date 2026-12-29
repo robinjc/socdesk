@@ -45,9 +45,35 @@ def _plan_and_execute(command: str):
         target_url = args[0]
         check_list = args[1:] if len(args) > 1 else ["reachability"]
         from socdesk.lab import run_lab_checks, save_report
+        from socdesk.gate import DENY, NEEDS_APPROVAL, default_gate
+        gate = default_gate()
+        decision = gate.decide("active_lab", target_url, checks=",".join(check_list))
+        if decision == DENY:
+            print(f"Lab check failed: target denied by gate: {target_url!r}")
+            return
+        if decision == NEEDS_APPROVAL:
+            tty = sys.stdin.isatty()
+            if not tty:
+                print("Lab check failed: requires TTY interaction (no terminal attached).")
+                return
+            print(f"Step: Request approval for lab checks {check_list} against {target_url}")
+            print("Type exactly \"yes\" to approve this single run.")
+            answer = sys.stdin.readline()
+            if answer.strip() != "yes":
+                print("Lab check failed: approval not granted.")
+                return
+            token = gate.issue_approval(
+                "active_lab", target_url,
+                params={"checks": ",".join(check_list)}, tty=tty,
+            )
+            if token is None:
+                print("Lab check failed: could not issue approval.")
+                return
+        else:
+            token = None
         try:
             print(f"Step: Executing lab checks: {check_list} against {target_url}")
-            findings = run_lab_checks(target_url, check_list)
+            findings = run_lab_checks(target_url, check_list, approval_token=token, gate=gate)
             path = save_report(findings, f"jarvis lab {target_url}", target_url)
             print("--- Findings ---")
             for i, f in enumerate(findings, 1):

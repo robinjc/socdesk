@@ -17,6 +17,9 @@ import time
 import urllib.request
 import urllib.error
 from pathlib import Path
+from urllib.parse import urljoin
+
+from .gate import ALLOW, default_gate
 
 # ── Constants ──────────────────────────────────────────────────────────────
 
@@ -115,40 +118,53 @@ def _doc_sha256(text: str) -> str:
 
 # ── Fetch ───────────────────────────────────────────────────────────────────
 
-def _fetch(url: str, *, timeout: int = KEV_TIMEOUT, etag: str | None = None):
-    """Fetch *url* with size cap, timeout, optional ETag.
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Never auto-follow: redirect_request returning None makes urllib
+    raise HTTPError for 3xx, so caller gates Location before requesting."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
-    Returns (body_text, new_etag, final_url) or raises RuntimeError / ValueError.
-    Rejects XML DOCTYPE/ENTITY.
-    """
-    req = urllib.request.Request(url)
-    if etag:
-        req.add_header("If-None-Match", etag)
 
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            body = r.read()
-    except urllib.error.HTTPError as e:
-        if e.code == 304:
-            return None, etag, None
-        raise RuntimeError(f"HTTP {e.code} fetching {url}") from e
-    except Exception as exc:
-        raise RuntimeError(f"Fetch error for {url}: {exc}") from exc
-
-    # Size cap
+def _fetch(url: str, *, timeout: int = KEV_TIMEOUT, etag: str | None = None,
+           gate_obj=None, opener=None):
+    """Gated fetch. Only Gate ALLOW proceeds, first hop and every redirect
+    hop, gated before that host is contacted. Cap 5 hops.
+    Returns (body_text, new_etag, final_url). Rejects XML DOCTYPE/ENTITY."""
+    g = gate_obj if gate_obj is not None else default_gate()
+    op = opener if opener is not None else urllib.request.build_opener(_NoRedirect)
+    current, hops = url, 0
+    while True:
+        if g.decide("fetch_public", current) != ALLOW:
+            raise ValueError(f"fetch_public not allowed by gate: {current!r}")
+        req = urllib.request.Request(current)
+        if etag:
+            req.add_header("If-None-Match", etag)
+        try:
+            with op.open(req, timeout=timeout) as r:
+                body, headers, final_url = r.read(), r.headers, r.url
+        except urllib.error.HTTPError as e:
+            if e.code == 304:
+                return None, etag, None
+            if e.code in (301, 302, 303, 307, 308):
+                loc = e.headers.get("Location") if e.headers else None
+                if not loc:
+                    raise RuntimeError(f"HTTP {e.code} no Location for {current}") from e
+                hops += 1
+                if hops > 5:
+                    raise ValueError("Too many redirects (>5) — reject.") from e
+                current, etag = urljoin(current, loc), None
+                continue
+            raise RuntimeError(f"HTTP {e.code} fetching {current}") from e
+        except Exception as exc:
+            raise RuntimeError(f"Fetch error for {current}: {exc}") from exc
+        break
     if len(body) > BODY_SIZE_CAP:
         raise ValueError(f"Body too large ({len(body)} bytes) — reject.")
-
     text = body.decode("utf-8", errors="replace")
-
-    # Reject XML DOCTYPE/ENTITY (blow-up / XXE vector)
     upper = text.upper()
     if "<!DOCTYPE" in upper or "<!ENTITY" in upper:
         raise ValueError("XML DOCTYPE/ENTITY detected — reject.")
-
-    new_etag = r.headers.get("ETag")
-    final_url = r.url.rstrip("/")
-    return text, new_etag, final_url
+    return text, headers.get("ETag"), final_url.rstrip("/")
 
 
 # ── CISA KEV ────────────────────────────────────────────────────────────────
